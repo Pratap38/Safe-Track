@@ -171,6 +171,12 @@ const IconX = () => (
   </svg>
 )
 
+const IconMessage = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+    <path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z" />
+  </svg>
+)
+
 // ═══════════════════════════════════════════════════════════════
 // CUSTOM MAP MARKER COMPONENT
 // ═══════════════════════════════════════════════════════════════
@@ -286,7 +292,12 @@ function DeviceDetail() {
   const [mapType, setMapType] = useState('standard')
 
   // Mobile bottom sheet state
-  const [mobileSheet, setMobileSheet] = useState(null) // null, 'info', or 'history'
+  const [mobileSheet, setMobileSheet] = useState(null) // null, 'info', 'history', or 'message'
+
+  // Dashboard OLED Message State
+  const [messageText, setMessageText] = useState("")
+  const [isSendingMessage, setIsSendingMessage] = useState(false)
+  const [messageStatus, setMessageStatus] = useState(null) // { type: 'success' | 'error', text: string }
 
   // Helper function to safely parse coordinates
   const parseCoordinate = useCallback((value) => {
@@ -447,6 +458,50 @@ function DeviceDetail() {
     navigator.clipboard.writeText(shareUrl)
       .then(() => alert("Link copied! Anyone can view live location."))
       .catch(() => alert("Copy failed. URL: " + shareUrl))
+  }
+
+  // Handle Send Message
+  const handleSendMessage = async (e) => {
+    e.preventDefault()
+    if (!messageText.trim()) return
+
+    setIsSendingMessage(true)
+    setMessageStatus(null)
+
+    try {
+      const res = await fetch('http://localhost:8000/api/messages/send/', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': `Bearer ${token}`
+        },
+        body: JSON.stringify({
+          deviceId: device.deviceID,
+          text: messageText.trim()
+        })
+      })
+
+      const data = await res.json()
+
+      if (res.ok) {
+        setMessageStatus({ type: 'success', text: 'Message sent successfully' })
+        setMessageText("") // Clear input
+      } else {
+        setMessageStatus({
+          type: 'error',
+          text: data.error || (data.text && data.text[0]) || 'Failed to send message'
+        })
+      }
+    } catch (error) {
+      console.error("Error sending message:", error)
+      setMessageStatus({ type: 'error', text: 'Network error. Please try again.' })
+    } finally {
+      setIsSendingMessage(false)
+      // Auto-hide success message after 3 seconds
+      setTimeout(() => {
+        setMessageStatus(null)
+      }, 3000)
+    }
   }
 
   // Handle Navigation
@@ -734,6 +789,55 @@ function DeviceDetail() {
               </div>
             </div>
 
+            {/* Message System - Left Sidebar */}
+            <div className="message-section" style={{ marginTop: '0', padding: '15px', background: 'var(--bg-secondary)', borderRadius: '12px' }}>
+              <h4 style={{ marginBottom: '10px', display: 'flex', alignItems: 'center', gap: '8px', fontSize: '14px', color: 'var(--text-secondary)' }}>
+                <IconMessage /> Send Display Message
+              </h4>
+              <form onSubmit={handleSendMessage} style={{ display: 'flex', flexDirection: 'column', gap: '10px' }}>
+                <input
+                  type="text"
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value.slice(0, 100))}
+                  placeholder="Type message (max 100 chars)..."
+                  maxLength={100}
+                  disabled={isSendingMessage}
+                  style={{
+                    padding: '10px',
+                    borderRadius: '8px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-primary)',
+                    color: 'var(--text-primary)'
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={isSendingMessage || !messageText.trim()}
+                  style={{
+                    padding: '10px',
+                    borderRadius: '8px',
+                    background: 'var(--accent-primary)',
+                    color: 'white',
+                    border: 'none',
+                    cursor: (isSendingMessage || !messageText.trim()) ? 'not-allowed' : 'pointer',
+                    opacity: (isSendingMessage || !messageText.trim()) ? 0.6 : 1,
+                    display: 'flex',
+                    justifyContent: 'center',
+                    alignItems: 'center',
+                    gap: '8px',
+                    fontWeight: 600
+                  }}
+                >
+                  {isSendingMessage ? 'Sending...' : 'Send Message'}
+                </button>
+              </form>
+              {messageStatus && (
+                <div style={{ marginTop: '10px', fontSize: '13px', textAlign: 'center', color: messageStatus.type === 'success' ? '#4CAF50' : '#F44336' }}>
+                  {messageStatus.text}
+                </div>
+              )}
+            </div>
+
             <div className="sidebar-footer">
               <div className="location-verified">
                 <IconCheckCircle />
@@ -869,6 +973,14 @@ function DeviceDetail() {
 
           {/* Mobile FAB Buttons */}
           <div className="mobile-fab-container">
+            <button
+              className="mobile-fab message-fab"
+              onClick={() => openMobileSheet('message')}
+              aria-label="Send Message"
+            >
+              <IconMessage />
+              <span>Message</span>
+            </button>
             <button
               className="mobile-fab info-fab"
               onClick={() => openMobileSheet('info')}
@@ -1111,6 +1223,71 @@ function DeviceDetail() {
                   </div>
                 </div>
               ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Mobile Bottom Sheet - Message */}
+        <div className={`mobile-bottom-sheet ${mobileSheet === 'message' ? 'open' : ''}`}>
+          <div className="mobile-sheet-handle" />
+          <div className="mobile-sheet-header">
+            <div className="mobile-sheet-title">
+              <div className="mobile-sheet-title-icon history" style={{ background: 'var(--accent-primary)' }}>
+                <IconMessage />
+              </div>
+              <div>
+                <h3>Send Message</h3>
+                <p>Display text on device OLED</p>
+              </div>
+            </div>
+            <button className="mobile-sheet-close" onClick={closeMobileSheet}>
+              <IconX />
+            </button>
+          </div>
+          <div className="mobile-sheet-content">
+            <div style={{ padding: '10px 0' }}>
+              <form onSubmit={handleSendMessage} style={{ display: 'flex', flexDirection: 'column', gap: '15px' }}>
+                <textarea
+                  value={messageText}
+                  onChange={(e) => setMessageText(e.target.value.slice(0, 100))}
+                  placeholder="Type a message (max 100 chars)..."
+                  maxLength={100}
+                  disabled={isSendingMessage}
+                  rows={3}
+                  style={{
+                    padding: '12px',
+                    borderRadius: '12px',
+                    border: '1px solid var(--border-color)',
+                    background: 'var(--bg-secondary)',
+                    color: 'var(--text-primary)',
+                    fontFamily: 'inherit',
+                    resize: 'none',
+                    fontSize: '16px'
+                  }}
+                />
+                <button
+                  type="submit"
+                  disabled={isSendingMessage || !messageText.trim()}
+                  style={{
+                    padding: '14px',
+                    borderRadius: '12px',
+                    background: 'var(--accent-primary)',
+                    color: 'white',
+                    border: 'none',
+                    fontWeight: '600',
+                    fontSize: '16px',
+                    cursor: (isSendingMessage || !messageText.trim()) ? 'not-allowed' : 'pointer',
+                    opacity: (isSendingMessage || !messageText.trim()) ? 0.6 : 1,
+                  }}
+                >
+                  {isSendingMessage ? 'Sending...' : 'Send Message'}
+                </button>
+              </form>
+              {messageStatus && (
+                <div style={{ marginTop: '15px', padding: '10px', borderRadius: '8px', background: messageStatus.type === 'success' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(244, 67, 54, 0.1)', color: messageStatus.type === 'success' ? '#4CAF50' : '#F44336', textAlign: 'center' }}>
+                  {messageStatus.text}
+                </div>
+              )}
             </div>
           </div>
         </div>
