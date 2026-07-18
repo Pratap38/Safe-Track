@@ -1,0 +1,17 @@
+@import "tailwindcss";
+
+html, body, #root {
+  width: 100%;
+  min-height: 100%;
+  overflow-x: hidden;
+}
+
+body {
+  margin: 0;
+  background: black;
+}
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+/* You can add custom CSS below this if you ever need it, but keep it mostly empty! */
