@@ -298,6 +298,7 @@ function DeviceDetail() {
   const [messageText, setMessageText] = useState("")
   const [isSendingMessage, setIsSendingMessage] = useState(false)
   const [messageStatus, setMessageStatus] = useState(null) // { type: 'success' | 'error', text: string }
+  const [messages, setMessages] = useState([]) // Store received messages
 
   // Helper function to safely parse coordinates
   const parseCoordinate = useCallback((value) => {
@@ -375,9 +376,16 @@ function DeviceDetail() {
     socket.onmessage = (event) => {
       try {
         const data = JSON.parse(event.data)
-        console.log("LIVE LOCATION:", data)
+        console.log("WebSocket data:", data)
 
-        // Handle different possible data structures
+        // Handle message type
+        if (data.type === "message") {
+          console.log("Message received:", data.data)
+          setMessages((prev) => [...prev, data.data])
+          return
+        }
+
+        // Handle location type (original logic)
         const newLat = parseCoordinate(data.latitude || data.lat)
         const newLng = parseCoordinate(data.longitude || data.lng || data.lon)
 
@@ -836,6 +844,20 @@ function DeviceDetail() {
                   {messageStatus.text}
                 </div>
               )}
+              {messages.length > 0 && (
+                <div style={{ marginTop: '15px', paddingTop: '10px', borderTop: '1px solid var(--border-color)' }}>
+                  <p style={{ fontSize: '12px', color: 'var(--text-secondary)', marginBottom: '8px' }}>Recent Messages</p>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '8px', maxHeight: '200px', overflowY: 'auto' }}>
+                    {messages.map((msg) => (
+                      <div key={msg.id} style={{ padding: '8px', borderRadius: '6px', background: 'var(--bg-primary)', borderLeft: '2px solid var(--accent-primary)', fontSize: '12px' }}>
+                        <p style={{ margin: '0 0 3px 0', fontWeight: '600', color: 'var(--accent-primary)' }}>{msg.sender_name}</p>
+                        <p style={{ margin: '0 0 3px 0', color: 'var(--text-primary)' }}>{msg.text}</p>
+                        <p style={{ margin: '0', fontSize: '11px', color: 'var(--text-secondary)' }}>{new Date(msg.created_at).toLocaleTimeString()}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
             </div>
 
             <div className="sidebar-footer">
@@ -1286,6 +1308,20 @@ function DeviceDetail() {
               {messageStatus && (
                 <div style={{ marginTop: '15px', padding: '10px', borderRadius: '8px', background: messageStatus.type === 'success' ? 'rgba(76, 175, 80, 0.1)' : 'rgba(244, 67, 54, 0.1)', color: messageStatus.type === 'success' ? '#4CAF50' : '#F44336', textAlign: 'center' }}>
                   {messageStatus.text}
+                </div>
+              )}
+              {messages.length > 0 && (
+                <div style={{ marginTop: '20px', borderTop: '1px solid var(--border-color)', paddingTop: '15px' }}>
+                  <h4 style={{ marginBottom: '12px', color: 'var(--text-secondary)' }}>Recent Messages</h4>
+                  <div style={{ display: 'flex', flexDirection: 'column', gap: '10px', maxHeight: '300px', overflowY: 'auto' }}>
+                    {messages.map((msg) => (
+                      <div key={msg.id} style={{ padding: '10px', borderRadius: '8px', background: 'var(--bg-secondary)', borderLeft: '3px solid var(--accent-primary)' }}>
+                        <p style={{ margin: '0 0 5px 0', fontWeight: '600', fontSize: '14px', color: 'var(--text-primary)' }}>{msg.sender_name}</p>
+                        <p style={{ margin: '0 0 5px 0', fontSize: '14px', color: 'var(--text-primary)' }}>{msg.text}</p>
+                        <p style={{ margin: '0', fontSize: '12px', color: 'var(--text-secondary)' }}>{new Date(msg.created_at).toLocaleTimeString()}</p>
+                      </div>
+                    ))}
+                  </div>
                 </div>
               )}
             </div>
